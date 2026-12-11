@@ -19,7 +19,20 @@ name: accumulate
 on:
   schedule:
     - cron: '0 21 * * *' # 06:00 KST daily — after the evening's tournaments
-  workflow_dispatch: {} # also runnable by hand from the Actions tab
+  workflow_dispatch: # also runnable by hand from the Actions tab
+    inputs:
+      limit:
+        description: '이미지 수집 상한 (백로그 소화 시 크게)'
+        default: '400'
+      naver_pages:
+        description: '카페 대회결과 목록 페이지 수 (50건/페이지 · 공백 메울 때 크게)'
+        default: '4'
+  # Browser discovery (scripts/browser/discover-x.mjs) pushes its finds here —
+  # ingest them right away instead of waiting for 06:00. The bot's own commit
+  # (which moves them to done/) uses GITHUB_TOKEN and so never re-triggers.
+  push:
+    branches: [main]
+    paths: ['data/discovered/inbox/**']
 
 concurrency:
   group: accumulate
@@ -71,14 +84,24 @@ jobs:
             exit 1
           fi
 
-      # Fail fast and LOUD if discovery is dead. This is the guard that was missing
-      # when nitter died: the job stayed green for ~6 weeks while ingesting zero
-      # decks. Now a stale/blocked cookie (or missing secret) reds the run instead.
-      - name: 수집 상태 점검 (쿠키 살아있는지 — 죽었으면 즉시 중단)
+      # Detect a dead discovery path. This is the guard that was missing when
+      # nitter died: the job stayed green for ~6 weeks while ingesting zero decks.
+      # Discovery has two paths now: the X API here, and browser discovery on the
+      # owner's machine (pushed as data/discovered/inbox). A dead API must not
+      # block the browser finds, so this no longer aborts the job — the LOUD
+      # failure moved to the last step, which reds the run only when BOTH paths
+      # are dead (API down AND no fresh browser discovery).
+      - name: 수집 상태 점검 (X API 살아있는지)
+        id: health
+        continue-on-error: true
         run: npm run health:x
 
-      - name: 새 대회 트윗 발견 (로그인 세션)
+      - name: 새 대회 트윗 발견 (X API)
+        if: steps.health.outcome == 'success'
         run: npm run poll
+
+      - name: 브라우저 발견분 적재 (data/discovered/inbox)
+        run: npm run ingest:discovered
 
       # Bounded on purpose. upload:r2 runs only AFTER this step finishes, so a
       # backlog big enough to hit the 6h job limit would strand every image it
@@ -87,7 +110,7 @@ jobs:
       # posts, so 400 is slack; a larger backlog just drains 400 a day.
       - name: 이미지 수집 + 자동 분류
         env:
-          LIMIT: 400
+          LIMIT: ${{ inputs.limit || 400 }}
         run: npm run backfill:images
 
       # Cookie-free: mirror the official cafe's 대회 결과 board as a dated link
@@ -97,7 +120,7 @@ jobs:
       - name: 공식 카페 대회결과 링크 수집 (날짜별 아카이브)
         continue-on-error: true
         env:
-          PAGES: 4
+          PAGES: ${{ inputs.naver_pages || 4 }}
         run: npm run import:naver-archive -- --commit
 
       # AI 클라이맥스 판독 (사진→클라이맥스). 대회결과 트윗은 클라이맥스를 텍스트로
@@ -130,9 +153,20 @@ jobs:
           git config user.name "ws-deckcheck-bot"
           git config user.email "bot@users.noreply.github.com"
           git add src/generated/snapshot.meta.json
+          git add -A data/discovered
           if git diff --cached --quiet; then
             echo "변경 없음 — 새 대회 글 없음"
           else
             git commit -m "accumulate: $(date -u +%Y-%m-%d) 새 대회 덱 수집"
+            # A discovery push can land while this job runs; replay on top of it.
+            git pull --rebase origin main
             git push
           fi
+
+      # The staleness guard health:x used to be, now covering both discovery
+      # paths: everything above still ran (cafe archive, backlog images, export),
+      # but if neither the API nor a recent browser discovery is feeding the
+      # archive, the run goes red instead of silently going stale.
+      - name: 수집 경로 생존 확인 (API도 브라우저 발견도 없으면 빨간불)
+        if: steps.health.outcome != 'success'
+        run: npm run ingest:discovered -- --check-fresh 3
