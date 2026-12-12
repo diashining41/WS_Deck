@@ -7,7 +7,7 @@
  */
 import { closeSync, mkdirSync, openSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 
-import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, isNull, notExists, sql } from 'drizzle-orm';
 
 import { db, rows as toRows } from '@/db';
 import { decks, images, posts, titleAliases } from '@/db/schema';
@@ -15,6 +15,7 @@ import { classifyDecks } from '@/lib/classify';
 import { guessFormat, guessRegion, guessScale } from '@/lib/heuristics';
 import { AliasMatcher } from '@/lib/match';
 import { download, storeImage, type ImageKind } from '@/lib/media';
+import { classifyReviewed, loadReviewHints } from '@/lib/reviewed';
 import { decklogImageUrl, fetchTweet, RateLimited } from '@/lib/x';
 
 /**
@@ -73,12 +74,43 @@ process.on('SIGINT', () => process.exit(130));
 process.on('SIGTERM', () => process.exit(143));
 
 // Title matcher, built once from the DB aliases, to auto-place captured decks.
-const titleMatcher = new AliasMatcher(
-  (await db.select({ titleId: titleAliases.titleId, alias: titleAliases.alias }).from(titleAliases)).map((r) => ({
-    key: r.titleId,
-    alias: r.alias,
-  })),
+// Each alias also goes in as its NFKC form: the master spells "ガールズ＆パンツァー"
+// with a full-width ＆ while posts and reviewers type "&", and they are the same work.
+const aliasRows = (await db.select({ titleId: titleAliases.titleId, alias: titleAliases.alias }).from(titleAliases)).flatMap(
+  (r) => {
+    const nfkc = r.alias.normalize('NFKC');
+    return nfkc === r.alias
+      ? [{ key: r.titleId, alias: r.alias }]
+      : [
+          { key: r.titleId, alias: r.alias },
+          { key: r.titleId, alias: nfkc },
+        ];
+  },
 );
+const titleMatcher = new AliasMatcher(aliasRows);
+
+// 작품 the review agents read off the photos of browser-discovered posts, keyed by
+// tweet id (data/discovered/{inbox,done}). Fills what the tweet text never names.
+const reviewHints = loadReviewHints();
+
+// One-off recovery: reviewed posts that an earlier run settled as "no 작품 in the
+// text" (fetched_at set, no deck) were never given the hint. Re-open them so the
+// run below classifies them again. Only touches posts with no deck at all.
+if (process.env.REQUEUE_REVIEWED === '1' && reviewHints.size > 0) {
+  const reopened = await db
+    .update(posts)
+    .set({ fetchedAt: null })
+    .where(
+      and(
+        eq(posts.source, 'x'),
+        inArray(posts.sourceId, [...reviewHints.keys()]),
+        isNotNull(posts.fetchedAt),
+        notExists(db.select({ one: sql`1` }).from(decks).where(eq(decks.postId, posts.id))),
+      ),
+    )
+    .returning({ id: posts.id });
+  console.log(`검수 통과 후 보류돼 있던 글 ${reopened.length}개를 다시 대기열에 올림 (검수 ${reviewHints.size}건 중)\n`);
+}
 
 // Measured: two backfills ran concurrently (~600ms effective spacing) against the
 // per-tweet endpoint with zero rate-limit responses, so 800ms sequential is safe.
@@ -249,11 +281,11 @@ for (const post of pending.slice(0, LIMIT)) {
       // decks that will actually publish. A held post (no title in the text) would
       // never show anyway, so we keep its link + text but skip the images — that's
       // what stops a cold-start capture from committing hundreds of unused photos.
-      const classified = classifyDecks(
-        text,
-        mediaUrls.map((_, i) => i),
-        titleMatcher,
-      );
+      const hint = reviewHints.get(post.sourceId);
+      const mediaIdx = mediaUrls.map((_, i) => i);
+      const classified = hint
+        ? classifyReviewed(text, mediaIdx, titleMatcher, hint)
+        : classifyDecks(text, mediaIdx, titleMatcher);
       // Store every deck we could resolve a title for — auto-published ones AND
       // held (needs_review) ones that lack a WS fingerprint. The held ones need
       // their IMAGE downloaded so the periodic 판독 (review:vision) can judge
@@ -265,7 +297,11 @@ for (const post of pending.slice(0, LIMIT)) {
           .update(posts)
           .set({ rawText: text, authorHandle: author, fetchedAt: new Date() })
           .where(eq(posts.id, post.id));
-        console.log(`${label} — 보류 (본문에 작품 없음, 링크만 보존)`);
+        console.log(
+          hint
+            ? `${label} — 보류 (검수 작품명 「${hint.title}」을 별칭표가 못 찾음 · 사진 ${mediaUrls.length}장/덱 ${hint.decks}) 링크만 보존`
+            : `${label} — 보류 (본문에 작품 없음, 링크만 보존)`,
+        );
         await sleep(PACING_MS);
         continue;
       }

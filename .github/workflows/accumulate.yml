@@ -33,6 +33,12 @@ on:
       climax_cost:
         description: 'AI 클라이맥스 판독 비용 상한 USD (실행당 하드캡)'
         default: '4'
+      refresh_titles:
+        description: "'true'면 공식 작품 마스터(ws-tcg.com)를 병합하고 별칭표를 다시 시드 (신작 작품이 사이트에 없을 때 · 1회)"
+        default: 'false'
+      requeue_reviewed:
+        description: "'true'면 검수 통과했지만 작품 미확정으로 보류됐던 글을 다시 처리 (refresh_titles 뒤에 · 1회)"
+        default: 'false'
   # Browser discovery (scripts/browser/discover-x.mjs) pushes its finds here —
   # ingest them right away instead of waiting for 06:00. The bot's own commit
   # (which moves them to done/) uses GITHUB_TOKEN and so never re-triggers.
@@ -109,6 +115,20 @@ jobs:
       - name: 브라우저 발견분 적재 (data/discovered/inbox)
         run: npm run ingest:discovered
 
+      # One-off, opt-in (workflow_dispatch refresh_titles=true). New works (e.g. a
+      # title released after the master was last imported) have no row in `titles`,
+      # so no alias can ever place a deck on them. Merge the official master, then
+      # re-seed the aliases so the new names (and the alias variants in
+      # src/lib/aliases.ts) reach the DB the backfill below reads.
+      - name: 공식 작품 마스터 병합 (신작 작품 추가)
+        if: inputs.refresh_titles == 'true'
+        continue-on-error: true
+        run: npm run import:ws-titles -- --commit
+
+      - name: 작품 별칭표 재시드
+        if: inputs.refresh_titles == 'true'
+        run: npm run seed:aliases
+
       # Bounded on purpose. upload:r2 runs only AFTER this step finishes, so a
       # backlog big enough to hit the 6h job limit would strand every image it
       # downloaded: the DB rows would point at files that died with the runner.
@@ -117,6 +137,8 @@ jobs:
       - name: 이미지 수집 + 자동 분류
         env:
           LIMIT: ${{ inputs.limit || 400 }}
+          # '1' re-opens reviewed posts an earlier run settled as "no 작품 in the text".
+          REQUEUE_REVIEWED: ${{ inputs.requeue_reviewed == 'true' && '1' || '0' }}
         run: npm run backfill:images
 
       # Cookie-free: mirror the official cafe's 대회 결과 board as a dated link
