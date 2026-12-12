@@ -11,7 +11,7 @@
  * source and there is no official Korean edition, so a new row is seeded with
  * the Japanese name in both name_ko and name_ja — a placeholder — EXCEPT works we
  * know the Korean for: KO_NAMES, then data/title-names-ko.json (the translated work
- * names of ws-auto-tools, keyed by card-number code). A row that is still a
+ * names of ws-auto-tools, keyed by the official Japanese name). A row that is still a
  * placeholder (Japanese in name_ko, no Hangul) is renamed the same way on a later run.
  *
  * Empty titles are safe: listTitlesWithDecks filters deck_count>0, so these
@@ -37,11 +37,16 @@ const KO_NAMES: Record<string, string> = {
   VS: '비비드스트라이크',
 };
 
-/** Translated work names from ws-auto-tools (data/titles_ko.json x catalog.json), by code. */
+/** Translated work names from ws-auto-tools (data/titles_ko.json x catalog.json), by official name. */
 const NAMES_KO = JSON.parse(readFileSync('data/title-names-ko.json', 'utf8')) as Record<string, string>;
-const koFor = (codes: string[]) => codes.map((c) => NAMES_KO[c.toUpperCase()]).find(Boolean);
+// Keyed by the official Japanese work name, not by code: several works share card-number
+// prefixes (MRd belongs to both ミラー・ウォリアーズ and Disney), so a code lookup is ambiguous.
+const koFor = (work: string): string | undefined => NAMES_KO[work.normalize('NFKC').replace(/\s+/g, ' ').trim()];
 /** Kana or CJK ideographs and no Hangul = still the Japanese placeholder. */
-const isPlaceholder = (name: string) => /[぀-ヿ一-鿿]/.test(name) && !/[가-힣]/.test(name);
+/** Names an earlier run wrote from a prefix two works share (MRd -> "Disney" for ミラー・ウォリアーズ). */
+const MISNAMED = new Set(['Disney']);
+const isPlaceholder = (name: string) =>
+  MISNAMED.has(name) || (/[぀-ヿ一-鿿]/.test(name) && !/[가-힣]/.test(name));
 
 /**
  * Official works whose codes never include the one our master uses for the same work.
@@ -95,7 +100,7 @@ for (const w of official) {
   const hit = codes.map((c) => byCode.get((COMMUNITY_CODE[c.toUpperCase()] ?? c).toUpperCase())).find(Boolean);
   if (hit) {
     matched++;
-    const ko = koFor(codes);
+    const ko = koFor(w.name);
     if (ko && isPlaceholder(hit.nameKo) && !takenNames.has(ko)) {
       renames.push({ id: hit.id, from: hit.nameKo, nameKo: ko });
       takenNames.add(ko);
@@ -109,11 +114,26 @@ for (const w of official) {
     // claimed this exact code as new (dedupe on code).
     const rep = codes.find((c) => !isRoseCode(c)) ?? codes[0]!;
     if (byCode.has(rep.toUpperCase()) || toInsert.some((x) => x.code.toUpperCase() === rep.toUpperCase())) continue;
-    const ko = KO_NAMES[rep.toUpperCase()] ?? koFor(codes);
+    const ko = KO_NAMES[rep.toUpperCase()] ?? koFor(w.name);
     toInsert.push({ code: rep, nameKo: ko && !takenNames.has(ko) ? ko : w.name, nameJa: w.name });
     if (ko) takenNames.add(ko);
     newTitles++;
   }
+}
+
+// Works the Japanese official list can never contain: overseas-edition-only titles
+// (English RWBY / Guilty Gear / Adventure Time …, Chinese Girls' Frontline). Their
+// decks show up in overseas events, so they need a master row of their own.
+const EXTRA = JSON.parse(readFileSync('data/extra-titles.json', 'utf8')) as { code: string; nameKo: string; nameJa: string }[];
+for (const x of EXTRA) {
+  if (byCode.has(x.code.toUpperCase()) || toInsert.some((t) => t.code.toUpperCase() === x.code.toUpperCase())) continue;
+  if (takenNames.has(x.nameKo)) {
+    console.log(`  ⚠ ${x.code}: 한글명 「${x.nameKo}」이 이미 쓰이는 중 → 건너뜀`);
+    continue;
+  }
+  toInsert.push(x);
+  takenNames.add(x.nameKo);
+  newTitles++;
 }
 
 console.log('════════ 병합 계획 ════════');

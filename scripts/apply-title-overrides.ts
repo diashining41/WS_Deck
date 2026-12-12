@@ -15,7 +15,7 @@
  * Idempotent: a second run changes nothing. Dry run by default; --commit to write.
  */
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 
 import { closeDb, db } from '@/db';
 import { decks, posts, titles } from '@/db/schema';
@@ -35,6 +35,24 @@ const codeToId = new Map((await db.select({ id: titles.id, code: titles.code }).
 let changed = 0;
 let deleted = 0;
 let skipped = 0;
+let rejected = 0;
+
+// Decks the strict photo screen threw out (data/deck-rejections.json: [{ deckId, why }]):
+// the picture is not a complete deck recipe (a few cards, a person, a bracket, another
+// game…). Rejected rather than deleted, so the decision is reversible and a settled
+// post is never re-classified into the same deck again.
+const rejections = existsSync('data/deck-rejections.json')
+  ? (JSON.parse(readFileSync('data/deck-rejections.json', 'utf8')) as { deckId: string; why?: string }[])
+  : [];
+if (rejections.length) {
+  const live = await db
+    .select({ id: decks.id })
+    .from(decks)
+    .where(and(inArray(decks.id, rejections.map((r) => r.deckId)), eq(decks.status, 'published')));
+  console.log(`- 엄격 검수 탈락 ${rejections.length}개 중 게시 중인 덱 ${live.length}개 → rejected`);
+  if (COMMIT && live.length) await db.update(decks).set({ status: 'rejected' }).where(inArray(decks.id, live.map((d) => d.id)));
+  rejected = live.length;
+}
 
 for (const o of overrides) {
   const [post] = await db.select({ id: posts.id }).from(posts).where(and(eq(posts.source, 'x'), eq(posts.sourceId, o.tweetId))).limit(1);
@@ -97,6 +115,6 @@ if (COMMIT) {
       SELECT count(*) FROM decks WHERE decks.title_id = titles.id AND decks.status = 'published'
     )`);
 }
-console.log(`\n${COMMIT ? '✅ 적용' : '(점검만 — 적용하려면 --commit)'}: 작품 변경 ${changed} · 삭제 ${deleted} · 건너뜀 ${skipped}`);
+console.log(`\n${COMMIT ? '✅ 적용' : '(점검만 — 적용하려면 --commit)'}: 작품 변경 ${changed} · 삭제 ${deleted} · 탈락 처리 ${rejected} · 건너뜀 ${skipped}`);
 await closeDb();
 process.exit(0);
