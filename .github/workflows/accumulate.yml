@@ -39,6 +39,9 @@ on:
       repair_missing_images:
         description: "'true'면 R2에 파일이 없는 검수 글(취소된 실행의 잔재)을 지우고 다시 받음 (1회)"
         default: 'false'
+      apply_overrides:
+        description: "'true'면 data/title-overrides.json의 사진 확인 보정(작품 교정·덱 아닌 사진 삭제)을 적용 (멱등)"
+        default: 'false'
       requeue_reviewed:
         description: "'true'면 검수 통과했지만 작품 미확정으로 보류됐던 글을 다시 처리 (refresh_titles 뒤에 · 1회)"
         default: 'false'
@@ -150,6 +153,13 @@ jobs:
           REQUEUE_REVIEWED: ${{ inputs.requeue_reviewed == 'true' && '1' || '0' }}
         run: npm run backfill:images
 
+      # Hand-verified corrections for decks the text classifier placed wrongly
+      # (opponent lists, player names, event names). Must run after the backfill
+      # that creates the decks and before the snapshot is exported. Idempotent.
+      - name: 사진 확인 보정 적용 (작품 교정 · 덱 아닌 사진 제거)
+        if: inputs.apply_overrides == 'true'
+        run: npm run apply:overrides -- --commit
+
       # Cookie-free: mirror the official cafe's 대회 결과 board as a dated link
       # archive (link + date + subject only; no deck). Best-effort — if naver
       # blocks the ephemeral runner it must not abort the deck pipeline, so
@@ -195,8 +205,12 @@ jobs:
             echo "변경 없음 — 새 대회 글 없음"
           else
             git commit -m "accumulate: $(date -u +%Y-%m-%d) 새 대회 덱 수집"
-            # A discovery push can land while this job runs; replay on top of it.
-            git pull --rebase origin main
+            # A discovery push (or a queued run's own receipt) can land while this job
+            # runs; replay on top of it. The receipt only says "rebuild with the
+            # snapshot just uploaded", so on a conflict THIS run's version wins — a
+            # queued run starts from the sha it was dispatched at and would otherwise
+            # conflict with the previous run's receipt and never trigger the redeploy.
+            git pull --rebase -X theirs origin main
             git push
           fi
 

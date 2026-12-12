@@ -7,7 +7,7 @@
  * render broken, and backfill never revisits them because they already have an
  * image row.
  *
- * Scope is deliberately narrow — only posts that carry a review hint (the
+ * Scope is deliberately narrow — only posts that went through review (the
  * browser-discovered set in data/discovered/{inbox,done}) — so the ~13k older decks
  * are never touched. For those posts, every thumb/medium object is checked in R2;
  * a post with any object definitively missing (404) has its decks + images deleted
@@ -22,7 +22,7 @@ import { and, eq, inArray, sql } from 'drizzle-orm';
 import { closeDb, db } from '@/db';
 import { decks, images, posts } from '@/db/schema';
 import { loadEnv } from '@/lib/env';
-import { loadReviewHints } from '@/lib/reviewed';
+import { loadReviewedIds } from '@/lib/reviewed';
 
 loadEnv();
 
@@ -41,9 +41,11 @@ const s3 = new S3Client({
   maxAttempts: 5,
 });
 
-const hintIds = [...loadReviewHints().keys()];
+// Every reviewed post — including the ones with no 작품 in their review (blank title,
+// UNSURE): they are browser-discovered too and just as exposed to a cancelled run.
+const hintIds = [...loadReviewedIds()];
 if (hintIds.length === 0) {
-  console.log('검수 힌트가 없어 대상 없음');
+  console.log('검수 목록이 없어 대상 없음');
   process.exit(0);
 }
 

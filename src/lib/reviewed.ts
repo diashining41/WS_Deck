@@ -27,27 +27,40 @@ export interface ReviewHint {
 /** inbox = not yet ingested; done = ingested (the cloud job moves files there). */
 const DIRS = ['data/discovered/inbox', 'data/discovered/done'];
 
-/** tweet id → hint, for every post whose DECK verdict carries a 작품. */
-export function loadReviewHints(root = process.cwd()): Map<string, ReviewHint> {
-  const out = new Map<string, ReviewHint>();
+interface ReviewRef {
+  id?: string;
+  review?: { verdict?: string; title?: string; decks?: number };
+}
+
+function* reviewRefs(root: string): Generator<ReviewRef> {
   for (const d of DIRS) {
     const dir = join(root, d);
     if (!existsSync(dir)) continue;
     for (const f of readdirSync(dir).filter((n) => n.endsWith('.json'))) {
       try {
-        const file = JSON.parse(readFileSync(join(dir, f), 'utf8')) as {
-          refs?: { id?: string; review?: { verdict?: string; title?: string; decks?: number } }[];
-        };
-        for (const r of file.refs ?? []) {
-          if (r.id && r.review?.verdict === 'DECK' && r.review.title?.trim()) {
-            out.set(String(r.id), { title: r.review.title.trim(), decks: Number(r.review.decks) || 1 });
-          }
-        }
+        yield* (JSON.parse(readFileSync(join(dir, f), 'utf8')) as { refs?: ReviewRef[] }).refs ?? [];
       } catch {
         // A malformed file must not take the whole backfill down with it.
       }
     }
   }
+}
+
+/** tweet id → hint, for every post whose DECK verdict carries a 작품. */
+export function loadReviewHints(root = process.cwd()): Map<string, ReviewHint> {
+  const out = new Map<string, ReviewHint>();
+  for (const r of reviewRefs(root)) {
+    if (r.id && r.review?.verdict === 'DECK' && r.review.title?.trim()) {
+      out.set(String(r.id), { title: r.review.title.trim(), decks: Number(r.review.decks) || 1 });
+    }
+  }
+  return out;
+}
+
+/** Every tweet id that went through review, whatever the verdict or title — the browser-discovered set. */
+export function loadReviewedIds(root = process.cwd()): Set<string> {
+  const out = new Set<string>();
+  for (const r of reviewRefs(root)) if (r.id) out.add(String(r.id));
   return out;
 }
 
