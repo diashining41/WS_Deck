@@ -91,7 +91,8 @@ for (const o of overrides) {
   const drop = current.slice(want.length);
   keep.forEach((d, i) => {
     const code = o.titles![i]!;
-    if (d.titleId === want[i] && d.status === 'published') return;
+    // A deck the strict screen rejected stays rejected, whatever its title.
+    if (d.status === 'rejected' || (d.titleId === want[i] && d.status === 'published')) return;
     console.log(`- ${o.tweetId} #${d.mediaIndex}: → ${code}${d.status === 'published' ? '' : ' (게시로 전환)'}  (${o.why})`);
     changed++;
   });
@@ -102,7 +103,7 @@ for (const o of overrides) {
   if (COMMIT) {
     for (const [i, d] of keep.entries()) {
       // A deck with no photo can't be shown — never flip one to published.
-      const status = d.imageId ? 'published' : d.status;
+      const status = d.status === 'rejected' ? d.status : d.imageId ? 'published' : d.status;
       await db.update(decks).set({ titleId: want[i]!, status }).where(eq(decks.id, d.id));
     }
     if (drop.length) await db.delete(decks).where(inArray(decks.id, drop.map((d) => d.id)));
