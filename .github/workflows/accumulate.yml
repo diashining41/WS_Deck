@@ -126,7 +126,14 @@ jobs:
       # so no alias can ever place a deck on them. Merge the official master, then
       # re-seed the aliases so the new names (and the alias variants in
       # src/lib/aliases.ts) reach the DB the backfill below reads.
-      - name: 공식 작품 마스터 병합 (신작 작품 추가)
+      # The merge below also puts Korean names on works that only had the Japanese
+      # placeholder (data/title-names-ko.json) and, first, folds the two duplicate rows
+      # it once created (GA01 -> GA, G86 -> 電撃) into the community rows.
+      - name: 중복 작품 행 합치기 (GA01→GA, G86→電撃)
+        if: inputs.refresh_titles == 'true'
+        run: npm run merge:titles -- --commit
+
+      - name: 공식 작품 마스터 병합 (신작 작품 추가 · 한글명 반영)
         if: inputs.refresh_titles == 'true'
         continue-on-error: true
         run: npm run import:ws-titles -- --commit

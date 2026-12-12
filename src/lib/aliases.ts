@@ -50,6 +50,14 @@ export const CLIMAX_ALIASES: Record<Climax, string[]> = {
  */
 export const TITLE_ALIASES: Record<string, string[]> = {
   GA: ['GA文庫', 'GA'],
+  // Works the official master added with a Japanese-only name. Their name_ko now holds
+  // the Korean name, so the Japanese official name has to live here or posts that spell
+  // it out would stop matching (seed-aliases only reads name_ko + code + this table).
+  STS: ['ステラソラ', 'Stella Sora'],
+  GUP: ['ガールズ＆パンツァー', 'ガルパン'],
+  YYS: ['ゆらぎ荘の幽奈さん'],
+  NJ: ['日常'],
+  MJS: ['魔法少女ノ魔女裁判'],
   GBF: ['グラブル', 'グランブルーファンタジー'],
   BRD: ['ブラダス', 'ブラウンダスト', 'ブラウンダスト2', 'ブラダス2', 'ブラウンピザ'],
   ALL: ['アサリリ', 'アサリ', 'アサルトリリィ'],
