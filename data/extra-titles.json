@@ -1,10 +1,10 @@
 [
-  { "code": "AT", "nameKo": "어드벤처 타임", "nameJa": "Adventure Time" },
-  { "code": "ATLA", "nameKo": "아바타: 아앙의 전설", "nameJa": "Avatar: The Last Airbender" },
-  { "code": "BNJ", "nameKo": "배트맨 닌자", "nameJa": "Batman Ninja" },
-  { "code": "EIS", "nameKo": "그림자 실력자가 되고 싶어서!", "nameJa": "The Eminence in Shadow" },
-  { "code": "GGST", "nameKo": "길티기어 스트라이브", "nameJa": "Guilty Gear -Strive-" },
-  { "code": "MOB", "nameKo": "모브사이코 100", "nameJa": "Mob Psycho 100" },
-  { "code": "RWBY", "nameKo": "RWBY", "nameJa": "RWBY" },
-  { "code": "GFL", "nameKo": "소녀전선", "nameJa": "ドールズフロントラインシリーズ" }
+  { "code": "AT", "nameKo": "어드벤처 타임 (영문판)", "nameJa": "Adventure Time" },
+  { "code": "ATLA", "nameKo": "아바타: 아앙의 전설 (영문판)", "nameJa": "Avatar: The Last Airbender" },
+  { "code": "BNJ", "nameKo": "배트맨 닌자 (영문판)", "nameJa": "Batman Ninja" },
+  { "code": "EIS", "nameKo": "그림자 실력자가 되고 싶어서! (영문판)", "nameJa": "The Eminence in Shadow" },
+  { "code": "GGST", "nameKo": "길티기어 스트라이브 (영문판)", "nameJa": "Guilty Gear -Strive-" },
+  { "code": "MOB", "nameKo": "모브사이코 100 (영문판)", "nameJa": "Mob Psycho 100" },
+  { "code": "RWBY", "nameKo": "RWBY (영문판)", "nameJa": "RWBY" },
+  { "code": "GFL", "nameKo": "소녀전선 시리즈 (중문판)", "nameJa": "ドールズフロントラインシリーズ" }
 ]

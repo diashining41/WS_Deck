@@ -49,7 +49,7 @@ export const CLIMAX_ALIASES: Record<Climax, string[]> = {
  * gaps show up as a number instead of as silent misses.
  */
 export const TITLE_ALIASES: Record<string, string[]> = {
-  GA: ['GA文庫', 'GA'],
+  GA: ['GA文庫', 'GA', '魔女の旅々'],
   // Works the official master added with a Japanese-only name. Their name_ko now holds
   // the Korean name, so the Japanese official name has to live here or posts that spell
   // it out would stop matching (seed-aliases only reads name_ko + code + this table).
@@ -78,7 +78,7 @@ export const TITLE_ALIASES: Record<string, string[]> = {
   TAL: ['テイルズ'],
   ISC: ['シャニマス', 'シャイニーカラーズ'],
   IMS: ['ミリマス', 'ミリオン', 'ミリオンライブ'],
-  BD: ['バンドリ', 'BanG Dream'],
+  BD: ['バンドリ', 'BanG Dream', '夢限大みゅーたいぷ', 'ゆめみた'],
   SBY: ['青ブタ', '青春ブタ野郎'],
   KJ8: ['怪獣8号'],
   MAR: ['マーベル', 'MARVEL', 'marvel'],
@@ -90,7 +90,7 @@ export const TITLE_ALIASES: Record<string, string[]> = {
   SY: ['ハルヒ', '涼宮ハルヒ'],
   ARI: ['ありふれ'],
   AOH: ['あおぎり', 'あおぎり高校'],
-  SKS: ['スニーカー文庫', 'スニーカー'],
+  SKS: ['スニーカー文庫', 'スニーカー', '角川'],
   KOF: ['KOF', 'キングオブファイターズ'],
   '5HY': ['五等分', '5等分', '五等分の花嫁'],
   CCS: ['カードキャプターさくら', 'カドサク', 'カキャプ', '카캡사'],
@@ -209,7 +209,7 @@ export const TITLE_ALIASES: Record<string, string[]> = {
   GGST: ['Guilty Gear', 'ギルティギア'],
   MOB: ['Mob Psycho', 'モブサイコ'],
   RWBY: ['RWBY'],
-  GFL: ['ドールズフロントライン', 'Girls Frontline', 'Girls\' Frontline'],
+  GFL: ['ドールズフロントライン', 'Girls Frontline', 'Girls\' Frontline', 'Girls\' Frontline'],
 };
 
 /**

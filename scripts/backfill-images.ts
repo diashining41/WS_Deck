@@ -10,12 +10,12 @@ import { closeSync, mkdirSync, openSync, readFileSync, unlinkSync, writeFileSync
 import { and, eq, inArray, isNotNull, isNull, notExists, sql } from 'drizzle-orm';
 
 import { db, rows as toRows } from '@/db';
-import { decks, images, posts, titleAliases } from '@/db/schema';
-import { classifyDecks } from '@/lib/classify';
+import { decks, images, posts, titleAliases, titles } from '@/db/schema';
+import { classifyDecks, type DeckClassification } from '@/lib/classify';
 import { guessFormat, guessRegion, guessScale } from '@/lib/heuristics';
 import { AliasMatcher } from '@/lib/match';
 import { download, storeImage, type ImageKind } from '@/lib/media';
-import { classifyReviewed, loadReviewHints } from '@/lib/reviewed';
+import { classifyReviewed, loadPhotoTitles, loadReviewHints } from '@/lib/reviewed';
 import { decklogImageUrl, fetchTweet, RateLimited } from '@/lib/x';
 
 /**
@@ -92,6 +92,27 @@ const titleMatcher = new AliasMatcher(aliasRows);
 // 작품 the review agents read off the photos of browser-discovered posts, keyed by
 // tweet id (data/discovered/{inbox,done}). Fills what the tweet text never names.
 const reviewHints = loadReviewHints();
+
+// 작품 per PHOTO, decided by a person on the review page (data/photo-titles.json). For the
+// posts it lists it beats every automatic source: the text classifier could not say which
+// photo is which 작품, or which photos are no deck at all.
+const photoTitles = loadPhotoTitles();
+const codeToTitleId = new Map((await db.select({ id: titles.id, code: titles.code }).from(titles)).map((t) => [t.code.toUpperCase(), t.id]));
+if (photoTitles.size > 0) {
+  const reopened = await db
+    .update(posts)
+    .set({ fetchedAt: null })
+    .where(
+      and(
+        eq(posts.source, 'x'),
+        inArray(posts.sourceId, [...photoTitles.keys()]),
+        isNotNull(posts.fetchedAt),
+        notExists(db.select({ one: sql`1` }).from(decks).where(eq(decks.postId, posts.id))),
+      ),
+    )
+    .returning({ id: posts.id });
+  if (reopened.length) console.log(`사진별 작품 지정이 있는 글 ${reopened.length}개를 다시 대기열에 올림 (지정 ${photoTitles.size}건 중)\n`);
+}
 
 // One-off recovery: reviewed posts that an earlier run settled as "no 작품 in the
 // text" (fetched_at set, no deck) were never given the hint. Re-open them so the
@@ -281,11 +302,18 @@ for (const post of pending.slice(0, LIMIT)) {
       // decks that will actually publish. A held post (no title in the text) would
       // never show anyway, so we keep its link + text but skip the images — that's
       // what stops a cold-start capture from committing hundreds of unused photos.
-      const hint = reviewHints.get(post.sourceId);
+      // Photo indexes only mean the tweet's own photos — a decklog render list is a different sequence.
+      const picked = kind === 'user_photo' ? photoTitles.get(post.sourceId) : undefined;
+      const hint = picked ? undefined : reviewHints.get(post.sourceId);
       const mediaIdx = mediaUrls.map((_, i) => i);
-      const classified = hint
-        ? classifyReviewed(text, mediaIdx, titleMatcher, hint)
-        : classifyDecks(text, mediaIdx, titleMatcher);
+      const classified: DeckClassification[] = picked
+        ? picked.flatMap((code, i) => {
+            const titleId = codeToTitleId.get(code);
+            return titleId && i < mediaUrls.length ? [{ mediaIndex: i, titleId, climaxes: [], status: 'published' as const }] : [];
+          })
+        : hint
+          ? classifyReviewed(text, mediaIdx, titleMatcher, hint)
+          : classifyDecks(text, mediaIdx, titleMatcher);
       // Store every deck we could resolve a title for — auto-published ones AND
       // held (needs_review) ones that lack a WS fingerprint. The held ones need
       // their IMAGE downloaded so the periodic 판독 (review:vision) can judge
@@ -298,7 +326,9 @@ for (const post of pending.slice(0, LIMIT)) {
           .set({ rawText: text, authorHandle: author, fetchedAt: new Date() })
           .where(eq(posts.id, post.id));
         console.log(
-          hint
+          picked
+            ? `${label} — 사진별 지정에 올릴 덱이 없음, 링크만 보존`
+            : hint
             ? `${label} — 보류 (검수 작품명 「${hint.title}」을 별칭표가 못 찾음 · 사진 ${mediaUrls.length}장/덱 ${hint.decks}) 링크만 보존`
             : `${label} — 보류 (본문에 작품 없음, 링크만 보존)`,
         );

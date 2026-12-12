@@ -57,6 +57,25 @@ export function loadReviewHints(root = process.cwd()): Map<string, ReviewHint> {
   return out;
 }
 
+/**
+ * tweet id → one 작품 code per photo, hand-decided in data/photo-titles.json
+ * ("" = leave this photo out, "NONE" = not a deck). Written from the review page where a
+ * person looked at each photo; it wins over every automatic source for the posts it lists.
+ */
+export function loadPhotoTitles(root = process.cwd()): Map<string, string[]> {
+  const out = new Map<string, string[]>();
+  const file = join(root, 'data/photo-titles.json');
+  if (!existsSync(file)) return out;
+  try {
+    for (const e of JSON.parse(readFileSync(file, 'utf8')) as { id?: string; photos?: string[] }[]) {
+      if (e.id && Array.isArray(e.photos)) out.set(String(e.id), e.photos.map((c) => String(c ?? '').trim().toUpperCase()));
+    }
+  } catch {
+    // A malformed file must not take the whole backfill down with it.
+  }
+  return out;
+}
+
 /** Every tweet id that went through review, whatever the verdict or title — the browser-discovered set. */
 export function loadReviewedIds(root = process.cwd()): Set<string> {
   const out = new Set<string>();
