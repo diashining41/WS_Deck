@@ -309,6 +309,7 @@ for (const post of pending.slice(0, LIMIT)) {
       const classified: DeckClassification[] = picked
         ? picked.flatMap((code, i) => {
             const titleId = codeToTitleId.get(code);
+            if (!titleId && code && code !== 'NONE') console.log(`${label} ⚠ 작품 코드 ${code} 가 마스터에 없어 #${i + 1} 사진은 건너뜀`);
             return titleId && i < mediaUrls.length ? [{ mediaIndex: i, titleId, climaxes: [], status: 'published' as const }] : [];
           })
         : hint
