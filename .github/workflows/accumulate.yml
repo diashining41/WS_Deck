@@ -27,6 +27,12 @@ on:
       naver_pages:
         description: '카페 대회결과 목록 페이지 수 (50건/페이지 · 공백 메울 때 크게)'
         default: '4'
+      climax_limit:
+        description: 'AI 클라이맥스 판독 덱 수 상한 (백로그 소화 시 크게 · Anthropic API 비용 발생)'
+        default: '60'
+      climax_cost:
+        description: 'AI 클라이맥스 판독 비용 상한 USD (실행당 하드캡)'
+        default: '4'
   # Browser discovery (scripts/browser/discover-x.mjs) pushes its finds here —
   # ingest them right away instead of waiting for 06:00. The bot's own commit
   # (which moves them to done/) uses GITHUB_TOKEN and so never re-triggers.
@@ -130,9 +136,9 @@ jobs:
       - name: AI 클라이맥스 백필 (미상 → 사진 판독)
         continue-on-error: true
         env:
-          LIMIT: 60
+          LIMIT: ${{ inputs.climax_limit || 60 }}
           DAYS: 14
-          MAX_COST: 4
+          MAX_COST: ${{ inputs.climax_cost || 4 }}
         run: npm run climax:backfill
 
       - name: 정적 스냅샷 갱신
