@@ -54,6 +54,31 @@ if (rejections.length) {
   rejected = live.length;
 }
 
+// Per-deck 작품 corrections (data/deck-titles.json: [{ deckId, code, why }]). A multi-deck result
+// post names several works ("優勝 GBF / 準優勝 BD2 / 3位 SPY") and was filed with the first one on
+// every photo; the photo-checked answer is set on the deck itself, so photo order never matters.
+let retitled = 0;
+const retitles = existsSync('data/deck-titles.json')
+  ? (JSON.parse(readFileSync('data/deck-titles.json', 'utf8')) as { deckId: string; code: string; why?: string }[])
+  : [];
+if (retitles.length) {
+  const cur = new Map(
+    (await db.select({ id: decks.id, titleId: decks.titleId }).from(decks).where(inArray(decks.id, retitles.map((r) => r.deckId)))).map((d) => [d.id, d.titleId]),
+  );
+  for (const r of retitles) {
+    const want = codeToId.get(r.code);
+    if (!want) {
+      console.log(`- 덱 ${r.deckId.slice(0, 8)}: 작품 코드 ${r.code} 가 마스터에 없음 → 건너뜀`);
+      skipped++;
+      continue;
+    }
+    if (!cur.has(r.deckId) || cur.get(r.deckId) === want) continue;
+    console.log(`- 덱 ${r.deckId.slice(0, 8)} → ${r.code}  (${r.why ?? ''})`);
+    retitled++;
+    if (COMMIT) await db.update(decks).set({ titleId: want }).where(eq(decks.id, r.deckId));
+  }
+}
+
 for (const o of overrides) {
   const [post] = await db.select({ id: posts.id }).from(posts).where(and(eq(posts.source, 'x'), eq(posts.sourceId, o.tweetId))).limit(1);
   if (!post) {
@@ -116,6 +141,6 @@ if (COMMIT) {
       SELECT count(*) FROM decks WHERE decks.title_id = titles.id AND decks.status = 'published'
     )`);
 }
-console.log(`\n${COMMIT ? '✅ 적용' : '(점검만 — 적용하려면 --commit)'}: 작품 변경 ${changed} · 삭제 ${deleted} · 탈락 처리 ${rejected} · 건너뜀 ${skipped}`);
+console.log(`\n${COMMIT ? '✅ 적용' : '(점검만 — 적용하려면 --commit)'}: 작품 변경 ${changed} · 덱별 작품 교정 ${retitled} · 삭제 ${deleted} · 탈락 처리 ${rejected} · 건너뜀 ${skipped}`);
 await closeDb();
 process.exit(0);
