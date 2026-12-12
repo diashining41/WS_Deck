@@ -19,6 +19,7 @@
     "test:prefilter": "tsx scripts/test-prefilter.ts",
     "export:static": "tsx scripts/export-static.ts",
     "upload:r2": "tsx scripts/upload-r2.ts",
+    "repair:images": "tsx scripts/repair-missing-images.ts",
     "setup:cloud": "tsx scripts/setup-cloud.ts",
     "eval": "tsx scripts/eval.ts",
     "prebuild": "node scripts/fetch-snapshot.mjs --if-missing",
