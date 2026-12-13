@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 
 import type { Climax } from '@/db/schema';
 import { CLIMAX_ORDER, FORMAT_LABEL, REGION_LABEL, SCALE_LABEL, SOURCE_LABEL, formatDate } from '@/lib/labels';
+import { SHOW_CLIMAX } from '@/lib/features';
 import { mediaUrl } from '@/lib/media-url';
 import type { DeckCard } from '@/lib/queries';
 import { SEASONS, seasonOf, seasonRange } from '@/lib/seasons';
@@ -31,7 +32,7 @@ function matches(d: DeckCard, f: Facets): boolean {
   if (f.format.size && (!d.format || !f.format.has(d.format))) return false;
   if (f.top4 && !d.top4) return false;
   // OR within the climax facet: pick 문 and 초이스 to see decks running either.
-  if (f.climax.size && !d.climaxes.some((c) => f.climax.has(c))) return false;
+  if (SHOW_CLIMAX && f.climax.size && !d.climaxes.some((c) => f.climax.has(c))) return false;
   return true;
 }
 
@@ -143,18 +144,20 @@ export function DeckList({ decks }: { decks: DeckCard[] }) {
           )}
         </FacetRow>
 
-        <FacetRow label="클라이맥스">
-          {CLIMAX_ORDER.filter((c) => counts.climax.get(c)).map((c) => (
-            <Chip
-              key={c}
-              on={f.climax.has(c)}
-              onClick={() => setF({ ...f, climax: toggle(f.climax, c) })}
-              count={counts.climax.get(c)}
-            >
-              {c}
-            </Chip>
-          ))}
-        </FacetRow>
+        {SHOW_CLIMAX && (
+          <FacetRow label="클라이맥스">
+            {CLIMAX_ORDER.filter((c) => counts.climax.get(c)).map((c) => (
+              <Chip
+                key={c}
+                on={f.climax.has(c)}
+                onClick={() => setF({ ...f, climax: toggle(f.climax, c) })}
+                count={counts.climax.get(c)}
+              >
+                {c}
+              </Chip>
+            ))}
+          </FacetRow>
+        )}
 
         {active ? (
           <div className="pt-1">
@@ -321,18 +324,20 @@ function DeckCardView({ deck, onOpen }: { deck: DeckCard; onOpen: () => void }) 
       </button>
 
       <div className="space-y-2 p-3">
-        <div className="flex flex-wrap gap-1">
-          {deck.climaxes.map((c: Climax) => (
-            <span key={c} className="rounded bg-[var(--accent)]/15 px-1.5 py-0.5 text-[11px] text-[var(--accent)]">
-              {c}
-            </span>
-          ))}
-          {deck.climaxes.length === 0 && (
-            <span className="rounded bg-[var(--panel-2)] px-1.5 py-0.5 text-[11px] text-[var(--muted)]">
-              클라이맥스 미상
-            </span>
-          )}
-        </div>
+        {SHOW_CLIMAX && (
+          <div className="flex flex-wrap gap-1">
+            {deck.climaxes.map((c: Climax) => (
+              <span key={c} className="rounded bg-[var(--accent)]/15 px-1.5 py-0.5 text-[11px] text-[var(--accent)]">
+                {c}
+              </span>
+            ))}
+            {deck.climaxes.length === 0 && (
+              <span className="rounded bg-[var(--panel-2)] px-1.5 py-0.5 text-[11px] text-[var(--muted)]">
+                클라이맥스 미상
+              </span>
+            )}
+          </div>
+        )}
 
         <div className="flex items-center gap-1.5 text-[11px] text-[var(--muted)]">
           <span>{formatDate(deck.sortAt)}</span>
@@ -383,7 +388,7 @@ function Lightbox({ deck, onClose }: { deck: DeckCard; onClose: () => void }) {
         />
         <div className="mt-3 flex items-center gap-3 text-xs text-[var(--muted)]">
           <span>{formatDate(deck.sortAt)}</span>
-          <span>{deck.climaxes.join(' / ') || '클라이맥스 미상'}</span>
+          {SHOW_CLIMAX && <span>{deck.climaxes.join(' / ') || '클라이맥스 미상'}</span>}
           {!deck.imageVerified && deck.siblingCount > 1 && (
             <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-amber-300">이미지-덱 매칭 미확정</span>
           )}
