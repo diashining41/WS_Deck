@@ -99,10 +99,12 @@ const reviewHints = loadReviewHints();
 const photoTitles = loadPhotoTitles();
 const codeToTitleId = new Map((await db.select({ id: titles.id, code: titles.code }).from(titles)).map((t) => [t.code.toUpperCase(), t.id]));
 if (photoTitles.size > 0) {
-  // A post the text classifier already parked (needs_review decks: a title but no WS fingerprint)
-  // holds deck rows that would keep it out of the re-open below. The hand decision replaces them —
-  // but only on posts with NO published deck, so nothing live is ever touched.
-  const parked = await db
+  // Posts with NO published deck: whatever the text classifier left on them is replaced by the hand
+  // decision — parked decks (needs_review: a title but no WS fingerprint) AND their stored images.
+  // The images matter: the pending list below only takes posts that have no image row, so a post
+  // that already holds one would be re-opened and then never fetched. The re-fetch stores the same
+  // photos again under the same content-hash keys. Nothing live is ever touched.
+  const stale = await db
     .select({ id: posts.id })
     .from(posts)
     .where(
@@ -112,22 +114,13 @@ if (photoTitles.size > 0) {
         notExists(db.select({ one: sql`1` }).from(decks).where(and(eq(decks.postId, posts.id), eq(decks.status, 'published')))),
       ),
     );
-  if (parked.length) {
-    await db.delete(decks).where(and(inArray(decks.postId, parked.map((p) => p.id)), ne(decks.status, 'published')));
+  if (stale.length) {
+    const ids = stale.map((s) => s.id);
+    await db.delete(decks).where(and(inArray(decks.postId, ids), ne(decks.status, 'published')));
+    await db.delete(images).where(inArray(images.postId, ids));
+    await db.update(posts).set({ fetchedAt: null }).where(inArray(posts.id, ids));
+    console.log(`사진별 작품 지정이 있는 글 ${ids.length}개를 다시 대기열에 올림 (지정 ${photoTitles.size}건 중)\n`);
   }
-  const reopened = await db
-    .update(posts)
-    .set({ fetchedAt: null })
-    .where(
-      and(
-        eq(posts.source, 'x'),
-        inArray(posts.sourceId, [...photoTitles.keys()]),
-        isNotNull(posts.fetchedAt),
-        notExists(db.select({ one: sql`1` }).from(decks).where(eq(decks.postId, posts.id))),
-      ),
-    )
-    .returning({ id: posts.id });
-  if (reopened.length) console.log(`사진별 작품 지정이 있는 글 ${reopened.length}개를 다시 대기열에 올림 (지정 ${photoTitles.size}건 중)\n`);
 }
 
 // One-off recovery: reviewed posts that an earlier run settled as "no 작품 in the
