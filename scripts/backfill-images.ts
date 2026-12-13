@@ -7,7 +7,7 @@
  */
 import { closeSync, mkdirSync, openSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 
-import { and, eq, inArray, isNotNull, isNull, notExists, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, isNull, ne, notExists, sql } from 'drizzle-orm';
 
 import { db, rows as toRows } from '@/db';
 import { decks, images, posts, titleAliases, titles } from '@/db/schema';
@@ -99,6 +99,22 @@ const reviewHints = loadReviewHints();
 const photoTitles = loadPhotoTitles();
 const codeToTitleId = new Map((await db.select({ id: titles.id, code: titles.code }).from(titles)).map((t) => [t.code.toUpperCase(), t.id]));
 if (photoTitles.size > 0) {
+  // A post the text classifier already parked (needs_review decks: a title but no WS fingerprint)
+  // holds deck rows that would keep it out of the re-open below. The hand decision replaces them —
+  // but only on posts with NO published deck, so nothing live is ever touched.
+  const parked = await db
+    .select({ id: posts.id })
+    .from(posts)
+    .where(
+      and(
+        eq(posts.source, 'x'),
+        inArray(posts.sourceId, [...photoTitles.keys()]),
+        notExists(db.select({ one: sql`1` }).from(decks).where(and(eq(decks.postId, posts.id), eq(decks.status, 'published')))),
+      ),
+    );
+  if (parked.length) {
+    await db.delete(decks).where(and(inArray(decks.postId, parked.map((p) => p.id)), ne(decks.status, 'published')));
+  }
   const reopened = await db
     .update(posts)
     .set({ fetchedAt: null })
