@@ -52,6 +52,7 @@ ls .data/discovered/*.meta.json         # 마지막으로 끝난 수집 구간 �
 npm run discover:pack                                         # raw → data/discovered/inbox/<key>.json (WS 게이트+프리필터)
 npx tsx scripts/review/prepare-date-review.ts <key>           # 글 본문/이미지를 받아 .data/review/<key>/ 에 배치
 ```
+- `discover:pack` 은 `.data/discovered/` 에 있는 **아직 패킹 안 된 raw 전부**를 패킹한다. 끝난 구간의 raw 는 처리 후 `.data/discovered/archive/` 로 옮겨 두고, 패킹 뒤 `data/discovered/inbox/` 에 **이번 key 외 파일이 있으면 미검수 파일이므로 지운다** (커밋할 때도 `git add data/discovered/inbox/<key>.json` 처럼 파일을 지정; `git add -A` 금지 — 미검수 글이 그대로 적재된다).
 - `<key>` = `<since>_<until>` (예: `2026-12-13_2026-12-15`). 출력의 `args.json` 이 청크 목록이다.
 - 이미 `data/discovered/done` 에 있는 글은 건너뛰고, **사진이 없는 글은 에이전트 없이 NOT_DECK** 처리된다 (collate 에서 탈락).
 - 이미지는 X `name=large`, DECK LOG 링크는 `deckimages/<코드>.png` 로 받는다.
