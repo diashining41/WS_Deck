@@ -20,6 +20,7 @@ export interface Season {
 
 // Newest first — this is also the display order.
 export const SEASONS: Season[] = [
+  { key: '2027H1', label: '2027년도 전기', short: '27전기', start: '2026-12-19' },
   { key: '2026H2', label: '2026년도 후기', short: '26후기', start: '2026-06-27' },
   { key: '2026H1', label: '2026년도 전기', short: '26전기', start: '2026-02-07' },
   { key: '2025H2', label: '2025년도 후기', short: '25후기', start: '2025-06-21' },
