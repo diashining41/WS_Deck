@@ -65,6 +65,54 @@ function extractDecklogCodes(text: string, urls: string[]): string[] {
 
 /* ----------------------------------------------------------- detail (works) */
 
+/**
+ * X locked down cdn.syndication.twimg.com in mid-December 2026 — it now 403s
+ * unconditionally, for every tweet, with or without a session, from any IP
+ * (verified: still-published tweets that this endpoint served days earlier
+ * now 403 too). That lockdown is industry-wide, not specific to us or to GH
+ * Actions' IP range. fxtwitter/vxtwitter's unofficial mirror (same project
+ * that powers Discord/Telegram embeds) still answers, so it's the fallback.
+ * Keep syndication first in case X ever reopens it — the fallback costs one
+ * extra round trip only while syndication stays dead.
+ */
+async function fetchTweetViaFxtwitter(id: string): Promise<Tweet | null> {
+  const res = await fetch(`https://api.fxtwitter.com/i/status/${id}`, { headers: { 'User-Agent': UA } });
+  if (res.status === 404) return null;
+  if (res.status === 429) throw new RateLimited(new Date(Date.now() + 60_000));
+  if (!res.ok) throw new Error(`tweet ${id}: HTTP ${res.status} (fxtwitter)`);
+
+  const j = (await res.json()) as {
+    code: number;
+    tweet: {
+      text?: string;
+      created_timestamp?: number;
+      author?: { screen_name?: string; name?: string };
+      media?: { photos?: { url?: string; width?: number; height?: number }[] };
+      raw_text?: { facets?: { type: string; original?: string; replacement?: string }[] };
+    } | null;
+  };
+  if (!j.tweet) return null;
+
+  const t = j.tweet;
+  const expanded = (t.raw_text?.facets ?? [])
+    .filter((f) => f.type === 'link' || f.type === 'media')
+    .map((f) => f.replacement ?? f.original ?? '');
+  const media: TweetMedia[] = (t.media?.photos ?? [])
+    .filter((p) => p.url)
+    .map((p) => ({ url: p.url!, width: p.width, height: p.height }));
+
+  return {
+    id,
+    authorHandle: t.author?.screen_name ?? '',
+    authorName: t.author?.name,
+    text: t.text ?? '',
+    createdAt: t.created_timestamp ? new Date(t.created_timestamp * 1000) : new Date(),
+    media,
+    decklogCodes: extractDecklogCodes(t.text ?? '', expanded),
+    raw: j,
+  };
+}
+
 export async function fetchTweet(id: string): Promise<Tweet | null> {
   const url = `https://cdn.syndication.twimg.com/tweet-result?id=${id}&lang=ja&token=${syndicationToken(id)}`;
   const res = await fetch(url, { headers: { 'User-Agent': UA } });
@@ -74,7 +122,7 @@ export async function fetchTweet(id: string): Promise<Tweet | null> {
     const reset = res.headers.get('x-rate-limit-reset');
     throw new RateLimited(reset ? new Date(Number(reset) * 1000) : new Date(Date.now() + 60_000));
   }
-  if (!res.ok) throw new Error(`tweet ${id}: HTTP ${res.status}`);
+  if (!res.ok) return fetchTweetViaFxtwitter(id);
 
   const j = (await res.json()) as {
     __typename?: string;
