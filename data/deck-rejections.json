@@ -244,5 +244,11 @@
   "why": "PERSON",
   "note": "덱은 보이나 오른쪽 아래에 실존 인물 얼굴이 담긴 사진 카드가 있어 인물 의심으로 제외한다.",
   "url": "https://x.com/wskagawacs1/status/2124819186304385331"
+ },
+ {
+  "deckId": "66f34b6c-1041-49d1-80e9-fc925a7b9fef",
+  "why": "OTHER_GAME",
+  "note": "덱 10개 이하 작품 전수 재검수 중 발견: 이미지가 바이스슈발츠 실물 사진이 아니라 'Shadowverse EVOLVE'(다른 TCG)의 우마무스메 덱빌더 스크린샷이다. 달링 인 더 프랑키스(FXX)로 잘못 적재됨.",
+  "url": "https://x.com/OhioWeiss/status/1963303662903603532"
  }
 ]

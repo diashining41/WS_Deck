@@ -168,5 +168,90 @@
   "deckId": "4d45d269-09c0-408d-8ecc-c91dc04fff7a",
   "code": "GUP",
   "why": "GFL→GUP · 트윗(odbypass_TCG) 본문엔 작품명이 없고 플레이매트에 SUNBORN(소녀전선) 저작권 표기가 있어 GFL로 오분류됐으나, 실제 카드는 '大学選抜チーム'(WS_GUP/W141-021S)·'麻雀つもつも作戦です！'(ケイ/ミカ 등) 등 걸즈&판처 전용 코드(GUP/W141-*) 세트다. 플레이매트는 장식일 뿐 카드 내용과 무관 — KGL→CPK 사례(SAO 매트)와 동일한 함정."
+ },
+ {
+  "deckId": "a8d195f9-0a40-49a8-9a55-abb7f1193075",
+  "code": "UMA",
+  "why": "GBS→UMA · 덱 10개 이하 작품 전수 재검수(투자+레드팀)로 발견. 'Hot Rod Maruzensky', 'Mayano Top Gun', 'Aston Machan', 'Grass Wonder' 등 우마무스메 캐릭터 카드이며 고블린 슬레이어 요소는 전혀 없다."
+ },
+ {
+  "deckId": "1484c48c-ec70-4498-b0bf-0cfa19e297d3",
+  "code": "IM",
+  "why": "MM→IM · 카드 텍스트 '菊地真'(키쿠치 마코토)·'如月千早'(키사라기 치하야) — 둘 다 765프로 아이돌마스터(기본 IM) 소속 캐릭터이며 마도카☆마기카 요소 없음."
+ },
+ {
+  "deckId": "ae2a894d-0cb1-41ca-8dc3-37384d921cbc",
+  "code": "YRC",
+  "why": "DJ→YRC · 카드 '中津川メイ'는 유루캠프△ 시즌3 카드(YRC/W116-022). D4DJ 아이돌 퍼포먼스 요소 없음."
+ },
+ {
+  "deckId": "58c3392c-16a4-481f-b7eb-bf28f8d04dd1",
+  "code": "SAO",
+  "why": "DJ→SAO · 카드 텍스트 'Always friendly, Silica', 'Big Own Blacksmith, Lisbeth' — 소드 아트 온라인 캐릭터이며 D4DJ 요소 없음."
+ },
+ {
+  "deckId": "72010797-d9f9-4f94-8b7a-df01fe6ed79b",
+  "code": "SS",
+  "why": "LSF→SS · 카드 텍스트 'Shana in a Swimsuit', 코드 프리픽스 'SS/W41' — 작안의 샤나 전용 코드. 러브라이브 선샤인 요소 없음."
+ },
+ {
+  "deckId": "37d22ac8-9c6a-4938-8ae1-82185679aba5",
+  "code": "AZL",
+  "why": "BFR→AZL · 카드명 'Admiral Graf Spee', 'Prinz Adalbert', 'Bismarck', 'Zao', 'U-47' — 벽람항로(Azur Lane) 함선 캐릭터이며 BOFURI의 메이플/샐리 없음."
+ },
+ {
+  "deckId": "f68c4e6e-6d9d-4f8a-9191-d027e3c09f8f",
+  "code": "LOD",
+  "why": "BFR→LOD · 카드 '伝説の冒険者 テレサ'(테레사)·'公女殿下 ディア'(다아) — 로스트 디케이드 캐릭터이며 BOFURI 요소 없음."
+ },
+ {
+  "deckId": "cebbe86f-27fa-4bce-b43f-c3af2d7d6d46",
+  "code": "NIK",
+  "why": "BFR→NIK · 카드명 'メイデン'(메이든, 니케의 상징 캐릭터)과 총기 소지 캐릭터 아트 — 승리의 여신: 니케이며 BOFURI 요소 없음."
+ },
+ {
+  "deckId": "7cac8b8b-5400-4675-80bd-ffb25bc8371a",
+  "code": "SHS",
+  "why": "CTB→SHS · 전 카드가 단발 갈색머리 여학생(카토 메구미) 아트이며 카드 'Happy Birthday Megumi' 확인 — 시원찮은 그녀를 위한 육성방법이며 캡틴 츠바사(축구) 요소 없음."
+ },
+ {
+  "deckId": "865864c4-af16-441f-b06b-51370129633d",
+  "code": "PI",
+  "why": "AW→PI · 플레이매트와 카드 모두 명시적으로 'プリズマ☆イリヤ' — 프리즈마☆이리야이며 액셀 월드(Nega Nebulus) 요소 없음."
+ },
+ {
+  "deckId": "10610a93-7540-46c4-82ba-70cbe5e490d8",
+  "code": "YRC",
+  "why": "PI→YRC · 카드 '若林さんちからリン' 등 — 유루캠프△ 시즌3 캐릭터(린) 카드이며 프리즈마☆이리야 요소 없음."
+ },
+ {
+  "deckId": "193978a1-98e4-436d-8c8d-e11647ddfadc",
+  "code": "NJ",
+  "why": "PI→NJ · 카드에 '坂本さん'(사카모토 씨)·'はかせ'(박사)·'なのさん'(나노) 명기 — 일상(Nichijou) 캐릭터이며 프리즈마☆이리야 요소 없음."
+ },
+ {
+  "deckId": "79c45d2a-3c03-4640-afb3-92935e6da9dc",
+  "code": "DG",
+  "why": "PD→DG · 핸드라이팅 메모 'デッキ名 軍勢ティーチ' + 'D.ガシャ' 카드 텍스트가 DG/SE17(魔界戦記ディスガイア D2) 세트와 일치. 하츠네 미쿠 요소 없음."
+ },
+ {
+  "deckId": "285c7769-dbee-4250-a8f3-964f00572d22",
+  "code": "PI",
+  "why": "NGL→PI · 카드 'マジカル☆アイドル美遊'(PI/S40-064S) — 프리즈마☆이리야 스핀오프 캐릭터 미유이며 노 게임 노 라이프(Tet/Shiro/Jibril) 요소 없음."
+ },
+ {
+  "deckId": "25401f3f-ce3b-4b6f-b123-4b61a9eddc56",
+  "code": "TF",
+  "why": "FGO→TF · 전 카드가 '蒼虫の王 テラフォーマー' 등 '테라포마스' 텍스트 — Fate/Grand Order 서번트 아트 없음."
+ },
+ {
+  "deckId": "e50652e9-dca4-42c8-9602-bd7319446d38",
+  "code": "AOT",
+  "why": "FGO→AOT · 조사병단 제복 캐릭터와 거인 아트, 아르민/에르빈풍 초상 — 진격의 거인이며 FGO 서번트 아트 없음."
+ },
+ {
+  "deckId": "df8e352c-fdb2-47f3-b2dd-06016dbf961b",
+  "code": "5HY",
+  "why": "NJ→5HY · 약 40장 전부 적발 트윈테일(나카노 이츠키풍) 캐릭터, '電撃文庫30周年' 크로스오버 카드 — 5등분의 신부이며 일상(사카모토/하카세/나노) 요소 없음."
  }
 ]
