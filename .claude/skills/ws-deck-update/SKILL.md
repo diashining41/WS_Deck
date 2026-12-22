@@ -112,10 +112,18 @@ node scripts/review/verify-published.cjs <key>
 ## 6. 마무리 보고
 수집 건수 → 프리필터 후보 → 검수 통과(DECK) → 게시된 덱/보류 수, 사용한 에이전트 수, 남은 일(보류 글 등)을 짧게 보고한다. 메모리(`ws-deck-source-and-x-outage`)에 **마지막 수집 구간과 결과**를 갱신한다.
 
+## 7. 희귀 작품 재검수 (월 1회 권장)
+2026-12-22 감사에서 **덱 10개 이하 작품의 ~8%(224건 중 18건)가 작품 오분류** 상태였음이 드러났다 — 전부 `ws-deck-date-review.workflow.js` 투자+레드팀의 title 추정 1회뿐, 레드팀의 "뒤집기" 임무가 DECK/NOT_DECK 판정에만 걸려 있어 title 자체는 아무도 재검증하지 않은 채 쌓인 것. 그 프롬프트는 고쳤지만(TITLE TRAP 안내 + 레드팀이 title도 반박하도록), 이미 쌓여 있던 오류와 앞으로도 생길 소량의 새 오류는 주기적 재검수로만 잡힌다.
+```bash
+npx tsx scripts/audit-rare-titles.ts        # 덱 ≤15개 작품 전부 → .data/title-verify-rare/ 에 배치 생성
+```
+출력된 `args.batches` 를 그대로 `Workflow({ name: 'ws-title-verify', args: { batches } })` 에 넘긴다 (멀티에이전트이므로 사용자가 허용한 경우에만 — 1번 섹션의 조사+레드팀 과정과 동일하게 Agent 도구로 대체 가능). `verdict:"WRONG"` 로 나온 건을 사진으로 한 번 더 확인한 뒤 `data/deck-titles.json`(교정) 또는 `data/deck-rejections.json`(타 게임)에 추가 → push → `gh workflow run accumulate -f apply_overrides=true`. `RARE_CEILING` 환경변수로 범위 조절 가능(기본 15).
+
 ## 알려진 함정
 - `until:YYYY-MM-DD_HH:MM:SS_UTC` 형식은 조용히 잘못 파싱된다 → 항상 `since_time/until_time`.
 - SearchTimeline 은 페이지당 20건, 15분당 ~50요청 → 한 주 구간 ~30분. 2일 구간은 보통 rate limit 한 번.
 - 멀티 덱 글은 리뷰 title 이 첫 작품만 적는 경우가 많다 — 글 본문 순서(優勝/準優勝/先鋒…)와 사진별 카드로 판단.
 - 에이전트가 anemoi(ANM) 를 Summer Pockets 로, BRD 를 NIKKE 로 읽는 오류가 반복됐다 — 작품 판정은 사진 + 본문을 함께 본다.
+- **플레이매트 함정**: 덱 사진의 배경 플레이매트는 장식일 뿐 그 위 카드와 다른 작품인 경우가 흔하다(실제 사례: SAO 매트 위 超かぐや姫 카드, 소녀전선 매트 위 걸즈&판처 카드). title 판정은 반드시 카드 자체(캐릭터명·카드 하단 코드 프리픽스)로, 매트는 증거로 치지 않는다.
 - 로컬에서 DB 가 필요한 스크립트(`ingest`, `backfill` 등)는 `DATABASE_URL` 이 없다 → 로컬 E2E 는 `DATABASE_URL`/`R2_*` 를 비우고 `PGLITE_DIR=.data/pg-test` 사용. `.env` 파일을 grep 하지 말 것.
 - `decklogImageUrl()` 은 항상 JP 호스트라 EN DECK LOG(403) 은 못 받는다 (알려진 버그).

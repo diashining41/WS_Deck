@@ -42,6 +42,7 @@
     "climax:backfill": "tsx scripts/climax-backfill.ts",
     "climax:apply": "tsx scripts/climax-apply.ts",
     "review:apply": "tsx scripts/review-apply.ts",
+    "audit:rare-titles": "tsx scripts/audit-rare-titles.ts",
     "ingest:discovered": "tsx scripts/ingest-discovered.ts",
     "discover:pack": "tsx scripts/discover-pack.ts"
   },

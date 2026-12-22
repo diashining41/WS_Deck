@@ -64,7 +64,9 @@ ws-deck.vercel.app archives Weiß Schwarz (ヴァイスシュヴァルツ / 바�
 - GONE — detail says gone:true (deleted) and nothing is left to verify.
 - UNSURE — you genuinely cannot tell (blurry/cropped, can't separate Rosé from base, etc.). Say exactly why.
 
-Also: title = the deck's 작품 as written or as visible on the cards (Japanese/Korean is fine, e.g. 推しの子, 学園アイドルマスター), '' if unknown. decks = number of distinct deck recipes visible across the post's images (a trio post showing 3 decks = 3; 0 if none).`
+Also: title = the deck's 작품 as written or as visible on the cards (Japanese/Korean is fine, e.g. 推しの子, 学園アイドルマスター), '' if unknown. decks = number of distinct deck recipes visible across the post's images (a trio post showing 3 decks = 3; 0 if none).
+
+TITLE TRAP (an audit on 2026-12-22 found this had quietly miscast ~8% of rare-title decks): identify the 작품 from the STACKED CARDS THEMSELVES — a character name printed on a card, or the small code at a card's bottom edge (prefix before the slash, e.g. "GUP/W141-021S" = Girls und Panzer) — never from the playmat, poster, or table the cards are sitting on. A decorative playmat for a DIFFERENT, unrelated franchise under a real deck is common (a real example: 超かぐや姫! cards photographed on a Sword Art Online mat). If the mat/background names one 작품 and the cards themselves name another, the cards win. A title you are only guessing from a half-remembered art style, with no card text or code you could quote, is a guess — write '' instead; '' just holds the post for another look, a wrong title publishes it to the wrong page forever.`
 
 const files = (it) => `## Files (all on local disk — do NOT use the web, X, or a browser)
 - Your post ids: ${WORK}${it.date}/part-${it.part}.ids.json  (${it.n} ids — return a verdict for EVERY one)
@@ -97,6 +99,7 @@ Assume every verdict may be wrong and try to overturn it, looking at the evidenc
 Open each image file exactly ONCE (your own first look counts — the investigator's viewing does not). After viewing, write a one-line note for that post and move on; never re-open an image you have already viewed in this run and never "double-check" by re-reading. If one look is not enough, answer UNSURE and say why. Finish after at most ${it.n * 4} Read calls in total.
 - DECK → hunt for a false positive: is it really Rosé/Blau or another TCG wearing the same IP (check the card frame/layout)? Is the image really a deck recipe and not single cards, sleeves, a playmat, prizes, a booster box, standings? Is it really a tournament result and not a sale listing, showcase, announcement or card reveal?
 - NOT_DECK / OTHER_GAME / UNSURE / GONE → hunt for a false negative: is a WS deck recipe visible in ANY image (2nd/3rd image, the table behind a winner)? Is an "OTHER_GAME" actually base WS with the same IP?
+- Every DECK, independent of the above: re-derive title YOURSELF from the stacked cards (a name or card code you can quote) — do not just copy the investigator's title. The investigator's verdict can be right while its title is wrong (see TITLE TRAP above — a playmat for one 작품 under cards from another is the classic trap, and the investigator looked once and may have read the mat, not the cards). If your own read disagrees, overturn the title (changed=true) even when DECK/NOT_DECK/OTHER_GAME stays the same. If you also can't pin it from the cards, set title to '' rather than keep a guess.
 Resolve UNSURE wherever the evidence allows.
 ${inv ? `\n## Investigator verdicts\n${JSON.stringify(inv.verdicts)}\n` : ''}
 Return the FINAL verdict for EVERY one of the ${it.n} ids. changed=true where you overturned the investigator${inv ? '' : ' (always false here)'}. reason: one short sentence in Korean — for a changed verdict, say what the investigator got wrong.`

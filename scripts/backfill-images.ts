@@ -97,7 +97,22 @@ const reviewHints = loadReviewHints();
 // posts it lists it beats every automatic source: the text classifier could not say which
 // photo is which 작품, or which photos are no deck at all.
 const photoTitles = loadPhotoTitles();
-const codeToTitleId = new Map((await db.select({ id: titles.id, code: titles.code }).from(titles)).map((t) => [t.code.toUpperCase(), t.id]));
+const titleRows = await db.select({ id: titles.id, code: titles.code, deckCount: titles.deckCount }).from(titles);
+const codeToTitleId = new Map(titleRows.map((t) => [t.code.toUpperCase(), t.id]));
+
+/**
+ * A title with few decks has had little chance for a wrong guess to get caught —
+ * no verify-published scan, no reader who knows the art well enough to flinch at
+ * it. An audit of every ≤10-deck title (2026-12-22) found ~8% of them (18/224)
+ * mistagged, almost all from a single AI review-hint guess nobody rechecked
+ * (scripts/review/ws-deck-date-review.workflow.js only red-teams the DECK/
+ * NOT_DECK verdict, never the title). Until that prompt gap is closed, route a
+ * freshly AI-classified deck for a rare title to needs_review instead of
+ * auto-publishing it — the image still gets downloaded and the title kept, so a
+ * human/판독 pass only has to confirm it, not rediscover it from scratch.
+ */
+const RARE_TITLE_DECK_CEILING = 10;
+const rareTitleIds = new Set(titleRows.filter((t) => t.deckCount <= RARE_TITLE_DECK_CEILING).map((t) => t.id));
 if (photoTitles.size > 0) {
   // Posts with NO published deck: whatever the text classifier left on them is replaced by the hand
   // decision — parked decks (needs_review: a title but no WS fingerprint) AND their stored images.
@@ -321,9 +336,11 @@ for (const post of pending.slice(0, LIMIT)) {
             if (!titleId && code && code !== 'NONE') console.log(`${label} ⚠ 작품 코드 ${code} 가 마스터에 없어 #${i + 1} 사진은 건너뜀`);
             return titleId && i < mediaUrls.length ? [{ mediaIndex: i, titleId, climaxes: [], status: 'published' as const }] : [];
           })
-        : hint
-          ? classifyReviewed(text, mediaIdx, titleMatcher, hint)
-          : classifyDecks(text, mediaIdx, titleMatcher);
+        : (hint ? classifyReviewed(text, mediaIdx, titleMatcher, hint) : classifyDecks(text, mediaIdx, titleMatcher)).map((c) =>
+            // picked is a person's own photo-by-photo call; this path is not — hold
+            // a rare title for a second look rather than trust one AI guess at it.
+            c.status === 'published' && c.titleId !== null && rareTitleIds.has(c.titleId) ? { ...c, status: 'needs_review' as const } : c,
+          );
       // Store every deck we could resolve a title for — auto-published ones AND
       // held (needs_review) ones that lack a WS fingerprint. The held ones need
       // their IMAGE downloaded so the periodic 판독 (review:vision) can judge
