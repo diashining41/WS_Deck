@@ -25,9 +25,20 @@
  *
  * Run (resumable — rerun the same job until it prints COMPLETE):
  *   ego-browser nodejs -e "await import('file:///D:/AI_Procect/ws_auto/ws_deckrecipe/scripts/browser/discover-x.mjs')"
- * Job: .data/discovered/job.json  { since, until, groups: string[][], kw?: string, nets?: string[], deadlineMin? }
+ * Job: .data/discovered/job.json
+ *   { since, until, groups: string[][], kw?: string, nets?: string[], deadlineMin?, maxQueriesPerRun? }
  * Out: .data/discovered/raw-<since>_<until>.jsonl  (+ .state.json, .meta.json when complete)
  * Then: npm run discover:pack → git push data/discovered/inbox
+ *
+ * Pacing: scroll waits are jittered (not a fixed interval) and each query is
+ * followed by a randomized gap, with a longer break every 5th query. A run
+ * also stops itself after `maxQueriesPerRun` queries (default 8) and ends the
+ * task-space session cleanly — one continuous unbroken sweep through every
+ * group/net back to back is exactly the shape that trips X's automation
+ * checks, so a job this size (~27 queries) is meant to finish across several
+ * separate reruns spread over real time (ideally 30min+ apart, across the
+ * day), not one long sitting. Rerun the same command to pick up where it left
+ * off; override `maxQueriesPerRun` in the job file for a different split.
  */
 const fs = await import('node:fs');
 
@@ -44,6 +55,9 @@ const deadline = Date.now() + (job.deadlineMin ?? 110) * 60_000;
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const log = (s) => console.log(new Date().toISOString().slice(11, 19), s);
+const jitter = (min, max) => min + Math.random() * (max - min);
+/** Scroll-wait: jittered, with an occasional longer "reading" pause. */
+const humanPause = () => sleep(jitter(900, 2200) + (Math.random() < 0.15 ? jitter(1500, 4000) : 0));
 
 /* ------------------------------------------------------------- page hook */
 
@@ -182,7 +196,7 @@ async function harvest(page, q, onRefs) {
     }
     if (stop) break;
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-    await sleep(400);
+    await humanPause();
   }
   return { n: seen.size, requests, done, resetAt, error, oldest };
 }
@@ -226,9 +240,20 @@ await page.cdp('Page.addScriptToEvaluateOnNewDocument', { source: HOOK });
 
 let totalReq = 0;
 let pausedOut = false;
+let sessionCapped = false;
+let queriesThisRun = 0;
+const maxQueriesPerRun = job.maxQueriesPerRun ?? 8;
 for (const [qi, q] of queries.entries()) {
   const st = (state[q.id] ??= { until: jstEpoch(job.until), done: false, n: 0, req: 0 });
   if (st.done) continue;
+  if (queriesThisRun >= maxQueriesPerRun) { sessionCapped = true; break; }
+  if (queriesThisRun > 0) {
+    const longBreak = queriesThisRun % 5 === 0;
+    const gap = longBreak ? jitter(60_000, 150_000) : jitter(5_000, 14_000);
+    log(`  … ${Math.round(gap / 1000)}s 대기${longBreak ? ' (휴식)' : ''}`);
+    await sleep(gap);
+  }
+  queriesThisRun++;
   for (let attempt = 0; attempt < 80 && !st.done; attempt++) {
     const full = `${q.base} since_time:${jstEpoch(job.since)} until_time:${st.until}`;
     if (full.length > 512) throw new Error(`query too long (${full.length}): ${q.id}`);
@@ -263,6 +288,9 @@ const left = queries.filter((q) => !state[q.id]?.done);
 if (!left.length) {
   fs.writeFileSync(META, JSON.stringify({ complete: true, finishedAt: new Date().toISOString(), queries: queries.length }));
   log(`COMPLETE — ${queries.length} queries, ${totalReq} requests this run`);
+} else if (sessionCapped) {
+  log(`SESSION LIMIT — ${queriesThisRun}/${maxQueriesPerRun} queries this session, ${left.length}/${queries.length} left overall. 세션 종료 — 간격을 두고(권장 30분+, 가능하면 시간대를 분산) 같은 명령으로 다시 실행하면 이어갑니다.`);
+  await task.finish({ keep: [] });
 } else {
   log(`PAUSED — ${left.length}/${queries.length} queries left (${left.filter((q) => state[q.id]?.error).length} errored). Rerun to resume.`);
 }

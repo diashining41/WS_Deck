@@ -32,12 +32,12 @@ ls .data/discovered/*.meta.json         # 마지막으로 끝난 수집 구간 �
    fs.writeFileSync(".data/discovered/job-14.json",JSON.stringify(j))'
    ```
    job 은 `groups`(가게·계정 ≤15개씩 묶음 `from:` 쿼리) + `kw`(해시태그형 WS 키워드) + `nets`(키워드 그물) 로 이뤄진다. 새 가게 계정을 알게 되면 마지막 group 에 추가한다 (쿼리는 512자 제한).
-2. 실행 — **백그라운드**로 돌리고(2일치 ≈ 15분) 끝나면 알림이 온다:
+2. 실행 — **백그라운드**로 돌리고 끝나면 알림이 온다:
    ```bash
    ego-browser nodejs -e "globalThis.WS_JOB='job-14.json'; await import('file:///D:/AI_Procect/ws_auto/ws_deckrecipe/scripts/browser/discover-x.mjs')" 2>&1 | tee .data/discovered/run-14.log
    ```
-   (`run_in_background: true`, timeout 길게.) 도중 rate limit(429)이면 스크립트가 알아서 `x-rate-limit-reset`까지 대기한다 (~13분). 끊기면 **같은 명령을 다시** 실행하면 이어간다 (state 파일).
-3. 완료 판정: `.data/discovered/<since>_<until>.meta.json` 이 생기고 로그에 `COMPLETE`. `PAUSED` 면 재실행.
+   (`run_in_background: true`, timeout 길게.) 스크립트는 스크롤 간격을 지터링하고 쿼리 사이·5쿼리마다 랜덤 대기를 넣어 속도를 늦추며, 한 세션에 쿼리 **최대 8개**(`job.maxQueriesPerRun`로 조절 가능)만 처리하고 `SESSION LIMIT`으로 스스로 끝낸다 — 그룹 26~27개짜리 job 하나를 쉬지 않고 한 번에 긁는 모양이 X 자동화 탐지가 걸리는 전형적인 패턴이라, 여러 세션에 나눠 진행하는 게 기본값이다. `SESSION LIMIT`이 뜨면 바로 이어서 재실행하지 말고 **실제로 시간 간격(30분+, 가능하면 하루 중 다른 시간대)을 두고** 같은 명령을 다시 실행한다. 도중 rate limit(429)이면 스크립트가 알아서 `x-rate-limit-reset`까지 대기한다 (~13분). 끊기면 같은 명령을 다시 실행하면 이어간다 (state 파일).
+3. 완료 판정: `.data/discovered/<since>_<until>.meta.json` 이 생기고 로그에 `COMPLETE`. `SESSION LIMIT`/`PAUSED` 면 간격을 두고 재실행.
 4. 끝나면 ego-browser 공간을 정리한다:
    ```bash
    ego-browser nodejs <<'EOF'
@@ -121,7 +121,7 @@ npx tsx scripts/audit-rare-titles.ts        # 덱 ≤15개 작품 전부 → .da
 
 ## 알려진 함정
 - `until:YYYY-MM-DD_HH:MM:SS_UTC` 형식은 조용히 잘못 파싱된다 → 항상 `since_time/until_time`.
-- SearchTimeline 은 페이지당 20건, 15분당 ~50요청 → 한 주 구간 ~30분. 2일 구간은 보통 rate limit 한 번.
+- SearchTimeline 은 페이지당 20건, 15분당 ~50요청. 세션 분산(쿼리당 최대 8개 + 쿼리 사이 지터 대기) 적용 후에는 2일 구간(쿼리 ~27개) 기준 세션 3~4번으로 나뉘는 게 정상이다 — 한 번에 다 끝나지 않는다고 에러는 아니다.
 - 멀티 덱 글은 리뷰 title 이 첫 작품만 적는 경우가 많다 — 글 본문 순서(優勝/準優勝/先鋒…)와 사진별 카드로 판단.
 - 에이전트가 anemoi(ANM) 를 Summer Pockets 로, BRD 를 NIKKE 로 읽는 오류가 반복됐다 — 작품 판정은 사진 + 본문을 함께 본다.
 - **플레이매트 함정**: 덱 사진의 배경 플레이매트는 장식일 뿐 그 위 카드와 다른 작품인 경우가 흔하다(실제 사례: SAO 매트 위 超かぐや姫 카드, 소녀전선 매트 위 걸즈&판처 카드). title 판정은 반드시 카드 자체(캐릭터명·카드 하단 코드 프리픽스)로, 매트는 증거로 치지 않는다.
